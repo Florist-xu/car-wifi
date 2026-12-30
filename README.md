@@ -5,11 +5,10 @@
 
 ## 在手机上启动（Termux / ZeroTermux）
 ```bash
-pkg update && pkg install -y git
-git clone https://github.com/Florist-xu/car-wifi.git
-cd car-wifi
-sh start.sh
+mkdir -p ~/car-wifi && cd ~/car-wifi && curl -fsSL https://github.com/Florist-xu/car-wifi/archive/refs/heads/main.tar.gz | tar xz --strip-components=1 && sh start.sh
 ```
+同一条命令也能用来更新，`data/` 里的密码会保留。不需要安装 git。
+
 第一次会自动安装 Python、ffmpeg 和 openssl，然后在局域网里找小车，并要求输入小车后台 admin 的密码。
 
 启动后窗口里会显示地址和访问密码：
