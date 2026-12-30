@@ -5,11 +5,19 @@
 #   sh start.sh test                 只检测, 车不会动
 cd "$(dirname "$0")" || exit 1
 if command -v pkg >/dev/null 2>&1; then
-  need=""
-  command -v python >/dev/null 2>&1 || need="$need python"
-  command -v ffmpeg >/dev/null 2>&1 || need="$need ffmpeg"
-  command -v openssl >/dev/null 2>&1 || need="$need openssl-tool"
-  if [ -n "$need" ]; then pkg install -y $need || exit 1; fi
+  # 不只看有没有装, 还要真的能运行 (Termux 新旧组件混装会报 CANNOT LINK EXECUTABLE)
+  works() {
+    python -c "import ssl, hashlib" >/dev/null 2>&1 &&
+    ffmpeg -version >/dev/null 2>&1 && openssl version >/dev/null 2>&1
+  }
+  if ! works; then
+    echo "正在安装或修复组件, 可能要几分钟..."
+    apt update && apt full-upgrade -y -o Dpkg::Options::=--force-confold &&
+      apt install -y python ffmpeg openssl-tool ||
+      { echo "安装失败。运行 termux-change-repo 换一个国内镜像源, 再重试"; exit 1; }
+    works || { echo "组件仍然不能运行, 请把下面的信息截图发给我:"
+      python -c "import ssl"; ffmpeg -version | head -1; openssl version; exit 1; }
+  fi
 fi
 PY=python; command -v python >/dev/null 2>&1 || PY=python3
 pkill -f "car.py run" 2>/dev/null && sleep 1
