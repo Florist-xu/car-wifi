@@ -1,0 +1,7 @@
+data/
+__pycache__/
+*.pyc
+snapshot.jpg
+*.pem
+web_password.txt
+*.apk

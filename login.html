@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小车遥控 登录</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<style>:root{--shell:#d5dde1;--raised:#eef2f4;--ink:#1b2a32;--soft:#4b5d67;--line:#a7b5bc;--stop:#b92d26;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--shell:#22313a;--raised:#314450;--ink:#eaf0f2;--soft:#a9bac3;--line:#455a66;--stop:#ff8b82;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}body{background:var(--shell);color:var(--ink);font:16px/1.6 "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif}
+form{width:min(100%,360px);margin:14vh auto 0;padding:20px}img{width:72px;height:72px;border-radius:16px;margin-bottom:18px}
+h1{font-size:25px;font-weight:650;margin-bottom:22px}label{display:block;font-weight:600}small{color:var(--soft);font-size:14px}
+input,button{font:inherit;width:100%;min-height:52px;border-radius:10px;margin-top:12px}input{padding:0 14px;border:1px solid var(--line);background:var(--raised);color:inherit}
+button{border:0;background:#f2b10f;color:#1b2a32;font-weight:650;cursor:pointer}:focus-visible{outline:3px solid #f2b10f;outline-offset:2px}p{color:var(--stop);margin-top:12px;min-height:26px}</style></head>
+<body><form method="post" action="/login"><img src="/icon.png" alt=""><h1>小车遥控</h1>
+<label for="p">访问密码</label><small>在运行服务器的窗口里可以看到</small>
+<input id="p" name="p" type="password" autocomplete="current-password" autofocus required><button>进入</button><p role="alert">__MSG__</p></form></body></html>

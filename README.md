@@ -1,0 +1,62 @@
+# car-wifi：小车局域网遥控
+
+在局域网里控制 Cloud Rover IV / Cloud Companion 摄像头小车。不刷固件，不依赖原厂 App 和云服务。
+支持实时画面、八向摇杆、镜头俯仰、灯光、电量、现场声音和按住说话。
+
+## 在手机上启动（Termux / ZeroTermux）
+```bash
+pkg update && pkg install -y git
+git clone https://github.com/Florist-xu/car-wifi.git
+cd car-wifi
+sh start.sh
+```
+第一次会自动安装 Python、ffmpeg 和 openssl，然后在局域网里找小车，并要求输入小车后台 admin 的密码。
+
+启动后窗口里会显示地址和访问密码：
+
+| 在哪里打开 | 地址 |
+|---|---|
+| 运行服务器的手机 | `http://127.0.0.1:8090` |
+| 同一网络的其他设备 | `http://手机IP:8090` |
+| 其他设备要用对讲 | `https://手机IP:8091`，首次提示不安全时选继续访问 |
+
+## 更新
+```bash
+cd ~/car-wifi && sh update.sh
+```
+
+## 常用命令
+```bash
+sh start.sh --ip 192.168.100.1   # 直连小车热点时
+sh start.sh test                 # 只检测端口、电量、画面和声音，车不会动
+python car.py find               # 只找小车
+```
+
+## Windows
+需要 Python 3.8+。双击 `start.bat` 启动，直连小车热点时用 `hotspot.bat`，检测用 `test.bat`。
+Windows 默认只有本机能打开。
+
+## 让服务器一直运行
+- 在系统设置里把 Termux 的电池优化改成"不限制"，并允许后台运行。
+- 脚本会自动申请唤醒锁，结束时释放。
+
+## 数据和安全
+- 访问密码在 `data/web_password.txt`，可以自己改（至少 8 位），改完重启，所有设备要重新登录。
+- 选择保存的小车密码以明文存在 `data/car_password.txt`，删掉文件就会重新询问。
+- `data/` 不会上传到 GitHub。
+- 只适合家庭局域网，不要做端口映射。外出访问请用 VPN。
+- 同一时间只有一台设备能开车。页面断开约 0.6 秒后，服务器会让车停下；如果小车自己断网，停车指令可能送不到。
+
+## 控制协议
+TCP 80 端口，每 200 毫秒一帧，共 11 字节：
+```
+01 55 92 09 01 左轮 云台 右轮 00 灯 校验
+```
+轮：0 停、1 前、2 后。云台：0 停、1 上、2 下。灯：0 关、1 开。校验：第 4～10 字节异或。
+视频：`rtsp://小车IP/cam1/h264`。对讲：`POST /audio.input`，8000 Hz 单声道 u-law。
+
+## 文件
+- `car.py`：服务器，只依赖 Python 标准库和 ffmpeg
+- `index.html`、`login.html`：界面
+- `start.sh`、`update.sh`：手机启动和更新
+- `start.bat`、`hotspot.bat`、`test.bat`：Windows

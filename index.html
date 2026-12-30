@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>小车遥控</title>
+<meta name="theme-color" content="#d5dde1" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#22313a" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小车遥控">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<style>
+:root{--shell:#d5dde1;--raised:#eef2f4;--well:#b9c5cb;--ink:#1b2a32;--soft:#4b5d67;--go:#f2b10f;--on-go:#1b2a32;--stop:#b92d26;--line:#a7b5bc;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--shell:#22313a;--raised:#314450;--well:#18242b;--ink:#eaf0f2;--soft:#a9bac3;--go:#f2b10f;--stop:#e0574d;--line:#455a66;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--shell);color:var(--ink);font:16px/1.5 "PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei","Noto Sans SC",sans-serif;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app{min-height:100%;max-width:1180px;margin:auto;display:grid;grid-template:"top" auto "view" auto "acts" auto "deck" 1fr/minmax(0,1fr);
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.top{grid-area:top;display:flex;align-items:center;gap:14px;padding:12px 16px}
+.top h1{font-size:19px;font-weight:650;margin-right:auto}
+.stat{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat.bad{color:var(--stop);font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:currentColor}
+.batt{width:26px;height:13px;border:1.6px solid currentColor;border-radius:3px;padding:1.5px;position:relative}
+.batt:after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;background:currentColor}
+.batt i{display:block;height:100%;width:0;background:currentColor}
+.view{grid-area:view;position:relative;background:#0c1114;aspect-ratio:16/9;overflow:hidden}
+.view img{width:100%;height:100%;object-fit:contain;display:block}
+.msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:#dfe7ea;background:#0c1114d9;gap:4px}
+.msg b{font-size:18px;font-weight:600}.msg span{font-size:14px;color:#a9bac3;max-width:34ch}
+.msg[hidden]{display:none}
+.toast{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 76px);background:#1b2a32e6;color:#fff;padding:7px 12px;border-radius:6px;font-size:14px}
+.toast:empty{display:none}
+.full{position:absolute;right:8px;bottom:8px;width:44px;height:44px;display:grid;place-items:center;color:#fff;background:#1b2a32b3;border-radius:6px}
+.acts{grid-area:acts;display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line)}
+.acts button{min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;position:relative}
+.acts svg{width:25px;height:25px}
+.acts button.on{background:var(--go);color:var(--on-go);font-weight:600}
+#talk{touch-action:none}#talk.on{background:var(--stop);color:#fff}
+#lv{position:absolute;left:18%;right:18%;bottom:4px;height:3px;transform:scaleX(0);transform-origin:left;background:currentColor}
+.deck{grid-area:deck;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:18px 16px 22px}
+.drive{display:flex;align-items:center;gap:14px;justify-content:center;width:100%}
+.tread{width:26px;height:min(48vw,190px);border-radius:8px;background:var(--well);overflow:hidden;position:relative;flex:none}
+.tread i{position:absolute;inset:-28px 0;background:repeating-linear-gradient(var(--line) 0 5px,transparent 5px 14px)}
+.tread[data-v="1"] i,.tread[data-v="-1"] i,.tread[data-v="0.5"] i,.tread[data-v="-0.5"] i{background:repeating-linear-gradient(var(--go) 0 7px,transparent 7px 14px);animation:run .28s linear infinite}
+.tread[data-v="-1"] i,.tread[data-v="-0.5"] i{animation-direction:reverse}
+.tread[data-v="0.5"] i,.tread[data-v="-0.5"] i{animation-duration:.7s}
+@keyframes run{to{transform:translateY(-14px)}}
+.stick{width:min(52vw,210px);aspect-ratio:1;border-radius:50%;background:var(--well);position:relative;touch-action:none;flex:none;cursor:grab}
+.stick .m{position:absolute;color:var(--soft);width:22px;height:22px}
+.m.n{top:8px;left:calc(50% - 11px)}.m.s{bottom:8px;left:calc(50% - 11px);transform:rotate(180deg)}.m.w{left:8px;top:calc(50% - 11px);transform:rotate(-90deg)}.m.e{right:8px;top:calc(50% - 11px);transform:rotate(90deg)}
+.knob{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;background:var(--raised);border:2px solid var(--line);display:grid;place-items:center;transition:transform .12s;color:var(--soft)}
+.knob svg{width:26px;height:26px}
+.armed .knob{background:var(--go);border-color:var(--go);color:var(--on-go)}.armed .lock{display:none}
+.stick.drag .knob{transition:none}
+.tilt{display:flex;flex-direction:column;background:var(--raised);border-radius:12px;width:56px;flex:none}
+.tilt button{height:58px;display:grid;place-items:center;touch-action:none;border-radius:12px}
+.tilt svg{width:24px;height:24px}.tilt span{text-align:center;font-size:13px;color:var(--soft)}
+.tilt button.on{background:var(--go);color:var(--on-go)}
+.app:not(.armed) .tilt button{opacity:.45}
+.power{display:flex;align-items:center;gap:14px;background:var(--raised);border-radius:999px;padding:7px 22px 7px 8px;font-weight:600;min-height:52px}
+.power i{width:62px;height:38px;border-radius:19px;background:var(--well);position:relative;transition:background .15s}
+.power i:after{content:"";position:absolute;width:30px;height:30px;border-radius:50%;left:4px;top:4px;background:var(--soft);transition:transform .15s}
+.power[aria-checked=true] i{background:var(--go)}.power[aria-checked=true] i:after{transform:translateX(24px);background:var(--on-go)}
+.keys{display:none;font-size:14px;color:var(--soft);text-align:center}
+dialog{border:0;padding:0;width:min(100%,460px);max-width:none;background:var(--shell);color:var(--ink);border-radius:16px 16px 0 0;margin:auto auto 0;max-height:88vh;overflow:auto}
+dialog::backdrop{background:#0c1114a6}
+dialog>div{padding:18px 20px calc(24px + env(safe-area-inset-bottom))}
+dialog h2{font-size:19px;font-weight:650}dialog h3{font-size:16px;font-weight:600;margin:22px 0 4px}
+dialog p{font-size:14px;color:var(--soft)}
+.dhead{display:flex;justify-content:space-between;align-items:center}
+.dhead button{width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
+.dhead svg{width:24px;height:24px}
+.f{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:12px;min-height:48px}
+input[type=range]{width:100%;accent-color:var(--go);height:32px}
+select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--raised);padding:0 10px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.btns button{min-height:48px;border:1px solid var(--line);border-radius:8px;background:var(--raised);padding:6px}
+.btns button:disabled{opacity:.45;cursor:default}.btns .wide{grid-column:1/-1}
+.app.offline .deck{opacity:.5}
+@media(min-width:900px) and (min-height:501px){
+ .app{grid-template:"top top" auto "view deck" auto "acts deck" auto ". ." 1fr/minmax(0,1fr) 370px;padding:12px 20px}
+ .top{padding:8px 0 14px}.top h1{font-size:23px}
+ .view{border-radius:12px 12px 0 0}
+ .acts{background:var(--raised);border:0;border-radius:0 0 12px 12px;overflow:hidden}
+ .deck{padding:0 0 0 28px;gap:26px}.tread{height:190px}.stick{width:200px}.tilt{flex-direction:row;width:auto;align-items:center}.tilt button{width:64px}
+ .drive{flex-wrap:wrap}.keys{display:block}
+ dialog{border-radius:14px;margin:auto}
+}
+@media(orientation:landscape) and (max-height:500px){
+ .app{display:block;height:100vh;height:100dvh;max-width:none;overflow:hidden;position:relative;padding:0;background:#0c1114}
+ .view{position:absolute;inset:0;aspect-ratio:auto}
+ .full{display:none}.toast{left:50%;transform:translateX(-50%);bottom:8px}
+ .top{position:absolute;z-index:2;top:0;left:env(safe-area-inset-left);padding:8px 14px}.top h1{display:none}
+ .top .stat{color:#fff;background:#1b2a32b3;padding:3px 10px;border-radius:6px}.top .stat.bad{background:var(--stop)}
+ .acts{position:absolute;z-index:2;top:8px;right:calc(8px + env(safe-area-inset-right));border:0;display:flex;gap:6px;color:#fff}
+ .acts button{min-height:46px;width:58px;background:#1b2a32b3;border-radius:8px;font-size:11px;gap:1px}.acts svg{width:20px;height:20px}
+ .deck{position:absolute;z-index:1;inset:auto 0 0;padding:0 calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left));display:block;pointer-events:none}
+ .deck>*,.drive>*{pointer-events:auto}.drive{justify-content:flex-start;align-items:flex-end;pointer-events:none;gap:8px}
+ .stick{width:150px;background:#1b2a32a6}.stick .m{color:#fff}.tread{height:130px;width:16px;background:#1b2a32a6}
+ .tilt{margin-left:auto;background:#1b2a32b3;color:#fff}.tilt span{color:#fff}.tilt button{height:48px}
+ .power{position:absolute;right:calc(88px + env(safe-area-inset-right));bottom:14px;background:#1b2a32b3;color:#fff}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+ <header class="top"><h1>小车遥控</h1>
+  <div class="stat" id="link"><i class="dot"></i><span>连接中</span></div>
+  <div class="stat" id="batt"><span class="batt"><i></i></span><span>--</span></div></header>
+
+ <section class="view" id="view" aria-label="小车画面"><img id="v" alt="">
+  <div class="msg" id="msg"><b>正在连接画面</b><span>第一次可能要等十几秒</span></div>
+  <div class="toast" id="toast" role="status"></div>
+  <button class="full" id="full" aria-label="全屏"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></section>
+
+ <nav class="acts" aria-label="功能">
+  <button id="light" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.5-.8 1-.8 1.6H9.3c0-.6-.2-1.1-.8-1.6z"/></svg>灯光</button>
+  <button id="hear" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>听声音<i id="lv"></i></button>
+  <button id="talk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>按住说话</button>
+  <button id="snap"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.500-2.500h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>截图</button>
+  <button id="set"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>设置</button></nav>
+
+ <section class="deck" aria-label="驾驶">
+  <div class="drive">
+   <div class="tread" id="tl" data-v="0" aria-hidden="true"><i></i></div>
+   <div class="stick" id="stick" role="application" aria-label="方向摇杆，也可以用键盘 WASD">
+    <svg class="m n" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><svg class="m s" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><svg class="m w" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><svg class="m e" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>
+    <div class="knob" id="knob"><svg class="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div></div>
+   <div class="tread" id="tr" data-v="0" aria-hidden="true"><i></i></div>
+   <div class="tilt"><button data-k="u" aria-label="镜头向上"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span>镜头</span><button data-k="d" aria-label="镜头向下"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+  </div>
+  <button class="power" id="arm" role="switch" aria-checked="false"><i></i><span id="armt">行驶已锁定</span></button>
+  <p class="keys">WASD 行驶，Q 和 E 调镜头<br>空格急停，按住 T 说话</p>
+ </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dt"><div>
+ <div class="dhead"><h2 id="dt">声音设置</h2><button id="close" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <h3>现场声音</h3><label class="f">音量<input id="vol" type="range" min="0" max="4" step="0.1" value="1"></label>
+ <h3>小车喇叭</h3><p>声音沙哑时，先调低音量。每段最长 30 秒。</p>
+ <label class="f">音量<input id="sv" type="range" min="0.05" max="0.95" step="0.05" value="0.4"></label>
+ <label class="f">发送格式<select id="fmt"><option value="ulaw">原厂格式（推荐）</option><option value="ulaw1">原厂格式，匀速发送</option><option value="alaw1">A-law，匀速发送（测试）</option><option value="pcm1">16 位 PCM，匀速发送（测试）</option></select></label>
+ <div class="btns"><button id="tune">放测试音乐</button><button id="pick">选音乐文件</button><button id="back" class="wide" disabled>回放刚才的录音</button></div>
+ <input id="file" type="file" accept="audio/*" hidden>
+ <h3>关于</h3><p>版本 __VERSION__，小车地址 __CAR__</p>
+</div></dialog>
+
+<script>
+const T="__TOKEN__",ID=Math.random().toString(36).slice(2),$=i=>document.getElementById(i),app=$("app"),down=new Set();
+let armed=false,light=0,setLight=null,stickDir=0,busy=false,again=false,miss=0,tt=0;
+const say=(t,ms)=>{$("toast").textContent=t||"";clearTimeout(tt);if(ms)tt=setTimeout(()=>say(ear?"正在听现场声音":""),ms)};
+
+/* 方向: 1右 2右前 3前 4左前 5左 6左后 7后 8右后 */
+const XY={0:[0,0],1:[1,0],2:[.7,-.7],3:[0,-1],4:[-.7,-.7],5:[-1,0],6:[-.7,.7],7:[0,1],8:[.7,.7]};
+const TREAD={0:[0,0],1:[1,-1],2:[1,.5],3:[1,1],4:[.5,1],5:[-1,1],6:[-.5,-1],7:[-1,-1],8:[-1,-.5]};
+const keys={KeyW:"f",ArrowUp:"f",KeyS:"b",ArrowDown:"b",KeyA:"l",ArrowLeft:"l",KeyD:"r",ArrowRight:"r",KeyQ:"u",KeyE:"d"};
+function keyDir(){const h=k=>down.has(k),x=h("r")-h("l"),y=h("f")-h("b");return y>0?(x>0?2:x<0?4:3):y<0?(x>0?8:x<0?6:7):(x>0?1:x<0?5:0)}
+const dir=()=>armed?(stickDir||keyDir()):0;
+
+async function send(){if(busy){again=true;return}busy=true;
+ try{const r=await fetch("/api/state",{method:"POST",headers:{"Content-Type":"application/json","X-Token":T},
+   body:JSON.stringify({id:ID,armed,dir:dir(),tilt:armed?(down.has("u")?1:down.has("d")?2:0):0,light:setLight})});setLight=null;
+  if(r.status==401)return location.reload();if(!r.ok)throw 0;show(await r.json());miss=0}
+ catch(e){if(++miss>3){link("服务器没有响应",true);app.classList.add("offline")}}
+ busy=false;if(again){again=false;send()}}
+function link(t,bad){$("link").classList.toggle("bad",!!bad);$("link").lastElementChild.textContent=t}
+function show(s){app.classList.toggle("offline",!s.control);
+ link(!s.control?"小车未连接":s.driver=="other"?"别人正在开":"已连接",!s.control);
+ const b=s.battery;$("batt").lastElementChild.textContent=b==null?"--":b+"%"+(s.charging?" 充电中":"");$("batt").querySelector("i i,.batt i").style.width=(b||0)+"%";
+ $("batt").classList.toggle("bad",b!=null&&b<20&&!s.charging);
+ $("msg").hidden=s.video;if(!s.video){const m=$("msg").children;m[0].textContent=s.control?"正在连接画面":"找不到小车";
+  m[1].textContent=s.control?(/401|Unauthorized/i.test(s.error)?"小车密码不对，请重新启动程序并输入正确密码":"第一次可能要等十几秒"):"检查小车是否开机，并和服务器在同一个网络"}
+ if(setLight==null&&light!=s.light){light=s.light;paint()}
+ if(armed&&s.driver=="other"){armed=false;stop();say("另一台设备正在开车，请等对方锁定",4000)}}
+function paint(){const d=dir(),[x,y]=XY[d],[l,r]=TREAD[d];if(!$("stick").classList.contains("drag"))$("knob").style.transform=`translate(${x*52}%,${y*52}%)`;
+ $("tl").dataset.v=l;$("tr").dataset.v=r;app.classList.toggle("armed",armed);$("arm").setAttribute("aria-checked",armed);$("armt").textContent=armed?"可以行驶":"行驶已锁定";
+ document.querySelectorAll("[data-k]").forEach(b=>b.classList.toggle("on",armed&&down.has(b.dataset.k)));
+ $("light").classList.toggle("on",!!light);$("light").setAttribute("aria-pressed",!!light)}
+function stop(){down.clear();stickDir=0;$("stick").classList.remove("drag");paint();send()}
+const hint=()=>say("先打开下面的行驶开关",2500);
+
+/* 摇杆 */
+{const st=$("stick");let pid=null;const move=e=>{const b=st.getBoundingClientRect(),R=b.width/2;let x=(e.clientX-b.left-R)/R,y=(e.clientY-b.top-R)/R;const m=Math.hypot(x,y),k=m>.6?.6/m:1;
+  $("knob").style.transform=`translate(${x*k*R}px,${y*k*R}px)`;let d=0;if(m>.25){const a=(Math.atan2(-y,x)*180/Math.PI+360+22.5)%360;d=Math.floor(a/45)+1}
+  if(d!=stickDir){stickDir=d;paint();send()}};
+ st.onpointerdown=e=>{e.preventDefault();if(!armed)return hint();pid=e.pointerId;st.setPointerCapture(pid);st.classList.add("drag");move(e)};
+ st.onpointermove=e=>{if(e.pointerId===pid&&armed)move(e)};
+ st.onpointerup=st.onpointercancel=st.onlostpointercapture=e=>{if(e.pointerId!==pid)return;pid=null;stickDir=0;st.classList.remove("drag");paint();send()};
+ st.oncontextmenu=e=>e.preventDefault()}
+document.querySelectorAll("[data-k]").forEach(b=>{const k=b.dataset.k,up=()=>{if(down.delete(k)){paint();send()}};
+ b.onpointerdown=e=>{if(!armed)return hint();b.setPointerCapture(e.pointerId);down.add(k);paint();send()};b.onpointerup=b.onpointercancel=up;b.oncontextmenu=e=>e.preventDefault()});
+
+addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||$("dlg").open)return;
+ if(e.code=="KeyT"){e.preventDefault();if(!e.repeat)talkOn();return}
+ if(e.code=="Space"&&armed){e.preventDefault();armed=false;stop();return say("已急停",2000)}
+ const k=keys[e.code];if(!k)return;e.preventDefault();if(e.repeat)return;if(!armed)return hint();down.add(k);paint();send()});
+addEventListener("keyup",e=>{if(e.code=="KeyT")return talkOff(true);const k=keys[e.code];if(k&&down.delete(k)){paint();send()}});
+addEventListener("blur",()=>{stop();if(mic)talkOff(false);else want=false});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){armed=false;stop()}else wake()});
+$("arm").onclick=()=>{armed=!armed;$("arm").blur();stop();if(armed)say("把小车放在空旷的地上再开",3000)};
+$("light").onclick=()=>{light=setLight=light?0:1;$("light").blur();paint();send()};
+$("snap").onclick=()=>{$("snap").blur();if(!$("msg").hidden)return say("还没有画面，不能截图",2500);const a=document.createElement("a");a.href="/snapshot.jpg";a.download="car-"+Date.now()+".jpg";a.click();say("截图已保存到下载",2500)};
+$("set").onclick=()=>{armed=false;stop();$("dlg").showModal()};$("close").onclick=()=>$("dlg").close();$("dlg").onclick=e=>{if(e.target==$("dlg"))$("dlg").close()};
+if(!document.fullscreenEnabled)$("full").hidden=true,$("full").style.display="none";
+$("full").onclick=()=>{$("full").blur();if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().then(()=>screen.orientation?.lock?.("landscape").catch(()=>{})).catch(()=>{})};
+async function wake(){try{await navigator.wakeLock?.request("screen")}catch(e){}}wake();
+$("v").src="/video";$("v").onerror=()=>setTimeout(()=>$("v").src="/video?"+Date.now(),2000);
+
+/* 声音 */
+let ear=null,mic=null,want=false,talking=false,last=null;
+function stopEar(t){if(!ear)return;const e=ear;ear=null;e.ab.abort();e.cx.close();$("hear").classList.remove("on");$("hear").setAttribute("aria-pressed",false);$("lv").style.transform="";say(t||"",t?4000:0)}
+async function startEar(){const cx=new (window.AudioContext||webkitAudioContext)(),g=cx.createGain(),ab=new AbortController(),me={cx,g,ab};ear=me;cx.resume();
+ g.gain.value=+$("vol").value;g.connect(cx.destination);$("hear").classList.add("on");$("hear").setAttribute("aria-pressed",true);say("正在连接声音");
+ let at=0,rest=new Uint8Array(0),first=true;
+ try{const r=await fetch("/audio",{headers:{"X-Token":T},signal:ab.signal});if(!r.ok)throw 0;const rd=r.body.getReader();
+  for(;;){const {done,value}=await rd.read();if(done)throw 0;if(ear!==me)return;
+   const a=new Uint8Array(rest.length+value.length);a.set(rest);a.set(value,rest.length);const n=a.length>>1;rest=a.slice(n*2);if(!n)continue;
+   if(first){first=false;say("正在听现场声音")}
+   const dv=new DataView(a.buffer),b=cx.createBuffer(1,n,8000),c=b.getChannelData(0);let pk=0;
+   for(let i=0;i<n;i++){c[i]=dv.getInt16(i*2,true)/32768;pk=Math.max(pk,Math.abs(c[i]))}$("lv").style.transform=`scaleX(${Math.min(1,pk*2)})`;
+   if(talking)continue;const now=cx.currentTime;if(at<now)at=now+.12;if(at>now+.7)continue;
+   const s=cx.createBufferSource();s.buffer=b;s.connect(g);s.start(at);at+=b.duration}}
+ catch(e){if(ear===me)stopEar("声音断开了，请再点一次听声音")}}
+$("hear").onclick=()=>{$("hear").blur();ear?stopEar():startEar()};
+$("vol").oninput=()=>{if(ear)ear.g.gain.value=+$("vol").value};
+const WK=URL.createObjectURL(new Blob(['registerProcessor("rec",class extends AudioWorkletProcessor{process(i){if(i[0][0])this.port.postMessage(i[0][0].slice());return true}})'],{type:"text/javascript"}));
+async function talkOn(){if(mic||want||talking)return;if(!navigator.mediaDevices||!isSecureContext)return say("对讲要用 https 开头的地址打开，地址在服务器窗口里",5000);
+ want=true;say("正在打开麦克风");let st;
+ try{st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ catch(e){want=false;return say(e.name=="NotFoundError"?"没有找到麦克风":"麦克风被拒绝，请在浏览器的网站设置里允许",5000)}
+ const end=()=>st.getTracks().forEach(t=>t.stop());if(!want){end();return say("麦克风已就绪，请再按住说话",3000)}
+ const cx=new AudioContext();await cx.audioWorklet.addModule(WK);if(!want){end();cx.close();return say("按住时间太短",2500)}
+ const nd=new AudioWorkletNode(cx,"rec",{numberOfOutputs:0}),buf=[];nd.port.onmessage=e=>buf.push(e.data);cx.createMediaStreamSource(st).connect(nd);talking=true;
+ mic={cx,buf,end,timer:setTimeout(()=>talkOff(true),30000)};$("talk").classList.add("on");say("正在录音，松开发送")}
+async function talkOff(ok){want=false;if(!mic)return;const m=mic;mic=null;clearTimeout(m.timer);m.end();const sr=m.cx.sampleRate;m.cx.close();$("talk").classList.remove("on");
+ const n=m.buf.reduce((a,b)=>a+b.length,0);if(!ok||n<sr*.3){talking=false;return say(ok?"按住时间太短":"已取消录音",2500)}
+ const b=new AudioBuffer({length:n,numberOfChannels:1,sampleRate:sr}),c=b.getChannelData(0);let p=0;for(const x of m.buf){c.set(x,p);p+=x.length}
+ last=b;$("back").disabled=false;await toCar(b,30)}
+async function toCar(b,max){talking=true;const hear=!!ear;if(hear)stopEar();
+ try{const len=Math.ceil(Math.min(b.duration,max)*8000),oc=new OfflineAudioContext(1,len,8000),hp=oc.createBiquadFilter();hp.type="highpass";hp.frequency.value=200;
+  const s=oc.createBufferSource();s.buffer=b;s.connect(hp);hp.connect(oc.destination);s.start();const o=(await oc.startRendering()).getChannelData(0);
+  let pk=0;for(const v of o)pk=Math.max(pk,Math.abs(v));if(pk<.003)return say("没有录到声音，请检查麦克风",4000);
+  const t=+$("sv").value,g=Math.min(t/.9*8,t/pk),dv=new DataView(new ArrayBuffer(o.length*2));o.forEach((v,i)=>dv.setInt16(i*2,Math.max(-1,Math.min(1,v*g))*32767,true));
+  const f=$("fmt").value;say("正在发送到小车");const t0=Date.now(),r=await fetch("/api/talk",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Token":T,"X-Format":f.replace("1",""),"X-Pace":f.endsWith("1")?"1":"0"},body:dv.buffer});
+  const e=await r.text();if(!r.ok)return say(e||"发送失败，请重试",4000);
+  say("小车正在播放");await new Promise(f=>setTimeout(f,Math.max(300,len/8+500-(Date.now()-t0))));say("播放完了",2000)}
+ catch(e){say("发送失败，请重试",4000)}finally{talking=false;if(hear&&!ear)startEar()}}
+{const t=$("talk");t.onpointerdown=e=>{t.setPointerCapture(e.pointerId);talkOn()};t.onpointerup=()=>{t.blur();talkOff(true)};t.onpointercancel=()=>talkOff(false);t.oncontextmenu=e=>e.preventDefault()}
+async function tune(){const N=[4,4,5,7,7,5,4,2,0,0,2,4,4,2,2],D=[1,1,1,1,1,1,1,1,1,1,1,1,1.5,.5,2],q=.42,oc=new OfflineAudioContext(1,Math.ceil(D.reduce((a,b)=>a+b)*q*48000)+9600,48000);let t=.1;
+ N.forEach((n,i)=>{const d=D[i]*q,g=oc.createGain();g.connect(oc.destination);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.6,t+.02);g.gain.setValueAtTime(.6,t+d*.7);g.gain.linearRampToValueAtTime(0,t+d*.95);
+  const o=oc.createOscillator();o.frequency.value=523.25*2**(n/12);o.connect(g);o.start(t);o.stop(t+d);t+=d});return oc.startRendering()}
+$("tune").onclick=async()=>{if(!talking&&!want){$("dlg").close();await toCar(await tune(),20)}};
+$("pick").onclick=()=>$("file").click();
+$("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f||talking||want)return;$("dlg").close();say("正在读取音乐");let b;
+ try{b=await new OfflineAudioContext(1,1,48000).decodeAudioData(await f.arrayBuffer())}catch(e){return say("这个文件打不开，请换 MP3 或 WAV",4000)}toCar(b,20)};
+$("back").onclick=()=>{const c=new AudioContext(),s=c.createBufferSource();s.buffer=last;s.connect(c.destination);s.onended=()=>c.close();s.start()};
+
+paint();(function loop(){send();setTimeout(loop,armed?150:500)})();
+</script>
+</body>
+</html>
