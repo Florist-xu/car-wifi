@@ -1,0 +1,6 @@
+platform :ios, '16.0'
+install! 'cocoapods', :deterministic_uuids => false
+target 'Rover' do
+  use_frameworks!
+  pod 'MobileVLCKit', '3.6.0'
+end

@@ -1,0 +1,106 @@
+import SwiftUI
+import Network
+
+final class Car: ObservableObject {
+    @Published var status = "未连接"
+    @Published var ready = false
+    @Published var battery = "—"
+    @Published var armed = false
+    @Published var light = false
+    @Published var sharing = false
+    @Published var token = ""
+    @Published var host = ""
+    var direction = 0
+    var tilt = 0
+    var owner = ""
+    var deadline = 0.0
+    var listener: NWListener?
+    private var connection: NWConnection?
+    private var timer: Timer?
+    private var buffer = [UInt8]()
+    private var step = 0
+
+    func connect(_ ip: String) {
+        close()
+        guard IPv4Address(ip) != nil else { status = "IP 格式错误"; return }
+        host = ip
+        status = "连接中"
+        let socket = NWConnection(host: .init(ip), port: 80, using: .tcp)
+        connection = socket
+        socket.stateUpdateHandler = { [weak self, weak socket] state in
+            guard let self, let socket, self.connection === socket else { return }
+            switch state {
+            case .ready:
+                self.ready = true
+                self.status = "已连接"
+                self.read(socket)
+                let tick = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.send() }
+                self.timer = tick
+                RunLoop.main.add(tick, forMode: .common)
+            case .waiting(_), .failed(_): self.close()
+            default: break
+            }
+        }
+        socket.start(queue: .main)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            if self.connection === socket && !self.ready { self.close() }
+        }
+    }
+
+    private func read(_ socket: NWConnection) {
+        socket.receive(minimumIncompleteLength: 1, maximumLength: 512) { [weak self] data, _, done, error in
+            guard let self, self.connection === socket else { return }
+            guard !done, error == nil, let data else { self.close(); return }
+            self.buffer += data
+            while self.buffer.count >= 9 {
+                if self.buffer.starts(with: [1,85,146,7,1]) {
+                    self.battery = "\(self.buffer[5])%" + (self.buffer[6] == 1 ? " ⚡" : "")
+                    self.buffer.removeFirst(9)
+                } else { self.buffer.removeFirst() }
+            }
+            self.read(socket)
+        }
+    }
+
+    func stop() {
+        direction = 0
+        tilt = 0
+        step = 0
+        send()
+    }
+
+    func send() {
+        guard ready else { return }
+        if sharing && ProcessInfo.processInfo.systemUptime >= deadline {
+            direction = 0
+            tilt = 0
+            owner = ""
+        }
+        let wheels: [(UInt8,UInt8)] = [(0,0),(1,2),(0,0),(1,1),(0,0),(2,1),(0,0),(2,2),(0,0)]
+        let straight = [0,1,3,3,3,5,7,7,7]
+        let turn = [0,1,1,3,5,5,5,7,1]
+        let active = armed || sharing
+        let d = active ? direction : 0
+        let (l,r) = wheels[(step % 4 == 3 ? turn : straight)[d]]
+        step = d == 0 ? 0 : step + 1
+        var bytes: [UInt8] = [1,85,146,9,1,l,active ? UInt8(tilt) : 0,r,0,light ? 1 : 0]
+        bytes.append(bytes.dropFirst(3).reduce(0, ^))
+        connection?.send(content: Data(bytes), completion: .idempotent)
+    }
+
+    func close() {
+        timer?.invalidate()
+        armed = false
+        light = false
+        share(false)
+        let old = connection
+        connection = nil
+        ready = false
+        old?.send(content: nil, contentContext: .finalMessage, isComplete: true,
+                  completion: .contentProcessed { _ in old?.cancel() })
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { old?.cancel() }
+        buffer = []
+        status = "未连接"
+        battery = "—"
+    }
+}

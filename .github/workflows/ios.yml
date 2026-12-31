@@ -1,0 +1,39 @@
+name: iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml', 'icon.png']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate workspace
+        run: |
+          brew install xcodegen
+          mkdir -p Sources/Media.xcassets/AppIcon.appiconset
+          cd Sources/Media.xcassets/AppIcon.appiconset
+          sips -z 1024 1024 ../../../../icon.png --out icon.png
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Contents.json
+          cd ../../..
+          xcodegen generate
+          pod install
+      - name: Build unsigned device app
+        run: |
+          xcodebuild -workspace Rover.xcworkspace -scheme Rover -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Rover.app Payload/
+          test -x Payload/Rover.app/Rover
+          zip -qry Rover-unsigned.ipa Payload
+          unzip -tq Rover-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rover-unsigned
+          path: ios/Rover-unsigned.ipa
+          if-no-files-found: error
