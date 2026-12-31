@@ -3,6 +3,16 @@
 在局域网里控制 Cloud Rover IV / Cloud Companion 摄像头小车。不刷固件，不依赖原厂 App 和云服务。
 支持实时画面、八向摇杆、镜头俯仰、灯光、电量、现场声音和按住说话。
 
+## iPhone / iPad（iOS 16+）
+
+原生版在 `ios/`。连接小车热点或同一 Wi-Fi，在右上角设置里填小车 IPv4 和视频 admin 密码，允许本地网络访问。控制连接成功后再解锁驾驶。控制和视频独立，显示已连接不代表视频认证成功。密码仅在本次运行中保留。
+
+原生支持八向、镜头、灯光、电量、RTSP 视频和监听，无需电脑或 Python。按住说话、截图和自动发现仍使用原 Python 版。切后台会尝试停车并断开，网络中断可能导致停车指令无法送达。
+
+可选网页遥控默认关闭。在设置中开启后，另一台设备在可信 Wi-Fi 内打开 `http://iPhone的无线局域网地址:8090`，输入本次访问码。这个精简页面只提供行驶、镜头和电量。手机可急停并收回控制。HTTP 明文传输，请勿暴露到公网。
+
+[Actions 构建记录](https://github.com/Florist-xu/car-wifi/actions) 中成功的 iOS IPA 任务会提供 Rover-unsigned 压缩包。解压出的 IPA 需要使用自己的 Apple 开发签名和匹配的描述文件重新签名才能安装。工作流不保存证书。修改 ios 目录会触发构建。工作流进入默认分支后也可手动运行。
+
 ## 在手机上启动（Termux / ZeroTermux）
 ```bash
 mkdir -p ~/car-wifi && cd ~/car-wifi && curl -fsSL https://github.com/Florist-xu/car-wifi/archive/refs/heads/main.tar.gz | tar xz --strip-components=1 && sh start.sh
