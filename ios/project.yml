@@ -15,4 +15,5 @@ targets:
         CFBundleDisplayName: 小车遥控
         UILaunchScreen: {}
         NSLocalNetworkUsageDescription: 连接局域网小车并按需提供网页遥控
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

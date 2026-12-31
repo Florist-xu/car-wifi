@@ -18,13 +18,12 @@ struct Console: View {
 
     var body: some View {
         GeometryReader { geo in
-            let wide = geo.size.width > geo.size.height
-            let size = wide ? min(212, geo.size.width * 0.22, geo.size.height - 142) : min(220, geo.size.width * 0.41)
+            let size = min(212, geo.size.width * 0.22, geo.size.height - 142)
             VStack(spacing: 8) {
                 HStack(spacing: 10) {
                     Circle().fill(car.ready ? Color.mint : .orange).frame(width: 7)
                     Text(car.status)
-                    Text(car.battery).monospacedDigit()
+                    Text(car.battery).monospacedDigit().frame(width: 80, alignment: .leading)
                     Spacer()
                     Button { muted.toggle() } label: {
                         Image(systemName: muted ? "speaker.slash" : "speaker.wave.2").frame(width: 42,height: 44)
@@ -36,19 +35,10 @@ struct Console: View {
                         Image(systemName: "slider.horizontal.3").frame(width: 42,height: 44)
                     }.accessibilityLabel("设置")
                 }.font(.subheadline)
-                if wide {
-                    HStack(spacing: 14) {
-                        stick(size, left: true)
-                        display
-                        stick(size, left: false)
-                    }
-                } else {
+                HStack(spacing: 14) {
+                    stick(size, left: true)
                     display
-                    HStack {
-                        stick(size, left: true)
-                        Spacer()
-                        stick(size, left: false)
-                    }.padding(.vertical, 12)
+                    stick(size, left: false)
                 }
                 HStack {
                     if car.sharing {

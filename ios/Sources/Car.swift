@@ -18,6 +18,7 @@ final class Car: ObservableObject {
     private var connection: NWConnection?
     private var timer: Timer?
     private var buffer = [UInt8]()
+    private var gauge = BatteryGauge()
     private var step = 0
 
     func connect(_ ip: String) {
@@ -54,7 +55,9 @@ final class Car: ObservableObject {
             self.buffer += data
             while self.buffer.count >= 9 {
                 if self.buffer.starts(with: [1,85,146,7,1]) {
-                    self.battery = "\(self.buffer[5])%" + (self.buffer[6] == 1 ? " ⚡" : "")
+                    let label = self.gauge.sample(Int(self.buffer[5]), Int(self.buffer[6]),
+                                                  at: ProcessInfo.processInfo.systemUptime)
+                    if label != self.battery { self.battery = label }
                     self.buffer.removeFirst(9)
                 } else { self.buffer.removeFirst() }
             }
@@ -100,6 +103,7 @@ final class Car: ObservableObject {
                   completion: .contentProcessed { _ in old?.cancel() })
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { old?.cancel() }
         buffer = []
+        gauge = BatteryGauge()
         status = "未连接"
         battery = "—"
     }

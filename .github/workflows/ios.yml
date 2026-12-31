@@ -14,6 +14,10 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      - name: Test battery display
+        run: |
+          swiftc Sources/BatteryGauge.swift Tests/main.swift -o "$RUNNER_TEMP/gauge"
+          "$RUNNER_TEMP/gauge"
       - name: Generate workspace
         run: |
           brew install xcodegen
@@ -29,6 +33,12 @@ jobs:
           xcodebuild -workspace Rover.xcworkspace -scheme Rover -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Rover.app Payload/
+          python3 - <<'PY'
+          import plistlib
+          with open("Payload/Rover.app/Info.plist", "rb") as f:
+              info = plistlib.load(f)
+          assert set(info["UISupportedInterfaceOrientations"]) == {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
+          PY
           test -x Payload/Rover.app/Rover
           zip -qry Rover-unsigned.ipa Payload
           unzip -tq Rover-unsigned.ipa
