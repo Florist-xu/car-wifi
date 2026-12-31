@@ -12,65 +12,63 @@ struct Console: View {
     @State private var password = ""
     @State private var muted = true
     @State private var settings = false
-    @State private var offset = CGSize.zero
+    @GestureState private var throttle = CGSize.zero
+    @GestureState private var steering = CGSize.zero
     @Environment(\.scenePhase) var phase
 
     var body: some View {
         GeometryReader { geo in
             let wide = geo.size.width > geo.size.height
-            VStack(spacing: 12) {
-                HStack(spacing: 12) {
-                    Image(systemName: "car.side.fill").foregroundStyle(.mint)
-                    Text("小车遥控").bold()
-                    Spacer()
+            let size = wide ? min(212, geo.size.width * 0.22, geo.size.height - 142) : min(220, geo.size.width * 0.41)
+            VStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Circle().fill(car.ready ? Color.mint : .orange).frame(width: 7)
                     Text(car.status)
                     Text(car.battery).monospacedDigit()
-                    Button { settings = true } label: { Image(systemName: "slider.horizontal.3").frame(width: 44,height: 44) }
+                    Spacer()
+                    Button { muted.toggle() } label: {
+                        Image(systemName: muted ? "speaker.slash" : "speaker.wave.2").frame(width: 42,height: 44)
+                    }.disabled(!car.ready).accessibilityLabel(muted ? "开启监听" : "静音")
+                    Button { car.light.toggle(); car.send() } label: {
+                        Image(systemName: car.light ? "lightbulb.fill" : "lightbulb").frame(width: 42,height: 44)
+                    }.disabled(!car.ready).accessibilityLabel("车灯")
+                    Button { settings = true } label: {
+                        Image(systemName: "slider.horizontal.3").frame(width: 42,height: 44)
+                    }.accessibilityLabel("设置")
                 }.font(.subheadline)
-                let layout = wide ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 18))
-                layout {
-                    ZStack {
-                        Color.black
-                        if car.ready {
-                            Camera(host: car.host, password: password, muted: muted)
-                        } else {
-                            VStack(spacing: 16) {
-                                Image(systemName: "viewfinder").font(.system(size: 44, weight: .thin))
-                                Text(ip).font(.system(.body, design: .monospaced))
-                                Button("连接小车") { car.connect(ip) }.buttonStyle(.borderedProminent)
-                            }
-                        }
-                    }.clipShape(RoundedRectangle(cornerRadius: 22))
-                    VStack(spacing: 12) {
-                        HStack {
-                            Button { muted.toggle() } label: { Label(muted ? "静音" : "监听", systemImage: muted ? "speaker.slash" : "speaker.wave.2") }
-                            Spacer()
-                            Button { car.light.toggle(); car.send() } label: { Label("车灯", systemImage: car.light ? "lightbulb.fill" : "lightbulb") }
-                            Spacer()
-                            Button("急停", role: .destructive) { reset() }.buttonStyle(.bordered)
-                        }.disabled(!car.ready)
-                        if car.sharing {
-                            Text("网页遥控中 · \(car.token)").monospaced()
-                            Button("收回控制权") { reset() }
-                        } else {
-                            HStack(spacing: 32) {
-                                stick(wide ? min(160, max(96,geo.size.height - 190)) : min(212,geo.size.width * 0.54))
-                                VStack {
-                                    pitch(1)
-                                    Text("镜头").font(.caption).foregroundStyle(.secondary)
-                                    pitch(2)
-                                }.background(.white.opacity(0.06), in: Capsule())
-                            }.disabled(!car.armed)
-                            Toggle("解锁驾驶", isOn: $car.armed).disabled(!car.ready)
-                        }
-                    }.frame(width: wide ? 265 : nil)
+                if wide {
+                    HStack(spacing: 14) {
+                        stick(size, left: true)
+                        display
+                        stick(size, left: false)
+                    }
+                } else {
+                    display
+                    HStack {
+                        stick(size, left: true)
+                        Spacer()
+                        stick(size, left: false)
+                    }.padding(.vertical, 12)
                 }
-            }.padding(.horizontal, 16).padding(.bottom, 10)
+                HStack {
+                    if car.sharing {
+                        Text("网页遥控 · \(car.token)").monospaced()
+                    } else {
+                        Toggle("解锁驾驶", isOn: $car.armed).fixedSize()
+                    }
+                    Spacer()
+                    Button(role: .destructive) { reset() } label: {
+                        Label("急停", systemImage: "stop.fill").bold().frame(minWidth: 82,minHeight: 30)
+                    }.buttonStyle(.borderedProminent).tint(.red)
+                }.disabled(!car.ready)
+            }.padding(.horizontal, 12).padding(.bottom, 6)
+            .onChange(of: geo.size) { _ in car.armed = false; car.stop() }
         }
         .background(Color(red: 0.045, green: 0.08, blue: 0.095).ignoresSafeArea())
         .preferredColorScheme(.dark).tint(.mint)
-        .onChange(of: car.armed) { if !$0 { offset = .zero; car.stop() } }
+        .onChange(of: car.armed) { if !$0 { car.stop() } }
+        .onChange(of: throttle) { _ in drive() }
+        .onChange(of: steering) { _ in drive() }
         .onChange(of: phase) { if $0 != .active { reset() }; if $0 == .background { car.close() } }
         .onChange(of: settings) { if $0 { car.armed = false; car.stop() } }
         .sheet(isPresented: $settings) {
@@ -97,39 +95,71 @@ struct Console: View {
         }
     }
 
-    func reset() { offset = .zero; car.share(false) }
-
-    func pitch(_ t: Int) -> some View {
-        Image(systemName: t == 1 ? "chevron.up" : "chevron.down").frame(width: 60,height: 44).contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
-                if car.armed && car.tilt != t { car.tilt = t; car.send() }
-            }.onEnded { _ in car.tilt = 0; car.send() })
+    private var display: some View {
+        ZStack {
+            Color.black
+            if car.ready {
+                Camera(host: car.host, password: password, muted: muted)
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "viewfinder").font(.title)
+                    Text(ip).font(.system(.caption, design: .monospaced))
+                    Button("连接小车") { car.connect(ip) }.buttonStyle(.borderedProminent)
+                }
+            }
+        }.clipShape(RoundedRectangle(cornerRadius: 18))
+         .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.14)))
     }
 
-    func stick(_ size: CGFloat) -> some View {
-        ZStack {
-            Circle().fill(.white.opacity(0.045))
-            Circle().stroke(.white.opacity(0.25), style: StrokeStyle(lineWidth: 5, dash: [1,6]))
-            ForEach(0..<8) { i in
-                Image(systemName: "chevron.up").font(.caption).offset(y: -size*0.39).rotationEffect(.degrees(Double(i)*45))
-            }
-            Circle().fill(car.armed ? Color.mint : .gray).frame(width: size*0.42)
-                .overlay(Image(systemName: car.armed ? "scope" : "lock.fill").foregroundStyle(.black)).offset(offset)
-        }.frame(width: size,height: size).contentShape(Circle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { event in
-            guard car.armed else { return }
-            let x = event.location.x - size/2
-            let y = event.location.y - size/2
-            let length = hypot(x,y)
-            let scale = min(1,size*0.28/max(1,length))
-            offset = CGSize(width:x*scale,height:y*scale)
-            let d = length < size*0.1 ? 0 : (Int(round(atan2(-y,x)*4 / CGFloat.pi))+8)%8+1
-            if car.direction != d { car.direction = d; car.send() }
-        }.onEnded { _ in
-            withAnimation(.spring()) { offset = .zero }
-            car.direction = 0
+    func reset() { car.share(false) }
+
+    private func drive() {
+        guard car.armed, !car.sharing else { return }
+        func axis(_ value: CGFloat) -> Int { value < -0.32 ? -1 : value > 0.32 ? 1 : 0 }
+        let directions = [[4,3,2], [5,0,1], [6,7,8]]
+        let d = directions[axis(throttle.height)+1][axis(steering.width)+1]
+        let t = [1,0,2][axis(steering.height)+1]
+        if car.direction != d || car.tilt != t {
+            car.direction = d
+            car.tilt = t
             car.send()
-        })
+        }
+    }
+
+    private func stick(_ diameter: CGFloat, left: Bool) -> some View {
+        let size = max(84, diameter)
+        let input = left ? throttle : steering
+        let travel = size * 0.29
+        let color: Color = car.armed ? .mint : .gray
+        return VStack(spacing: 8) {
+            ZStack {
+                Circle().fill(.white.opacity(0.055))
+                Circle().stroke(.white.opacity(0.25), style: StrokeStyle(lineWidth: 4, dash: [1,6]))
+                Capsule().fill(.black.opacity(0.55)).frame(width: size*0.13,height: size*0.62)
+                if !left {
+                    Capsule().fill(.black.opacity(0.55)).frame(width: size*0.62,height: size*0.13)
+                }
+                ForEach(0..<4) { i in
+                    if !left || i.isMultiple(of: 2) {
+                        Image(systemName: "chevron.up").font(.caption.bold())
+                            .offset(y: -size*0.4).rotationEffect(.degrees(Double(i)*90))
+                    }
+                }
+                Circle().fill(color.gradient).frame(width: size*0.38)
+                    .overlay(Image(systemName: car.armed ? (left ? "arrow.up.and.down" : "move.3d") : "lock.fill").foregroundStyle(.black))
+                    .shadow(color: .black.opacity(0.5), radius: 6, y: 4)
+                    .offset(x: input.width*travel, y: input.height*travel)
+                    .animation(input == .zero ? .easeOut(duration: 0.12) : nil, value: input)
+            }.frame(width: size,height: size).contentShape(Circle())
+            .gesture(DragGesture(minimumDistance: 0).updating(left ? $throttle : $steering) { event, value, _ in
+                guard car.armed else { return }
+                let x: CGFloat = left ? 0 : event.translation.width / travel
+                let y = event.translation.height / travel
+                let scale = max(1, hypot(x,y))
+                value = CGSize(width: x/scale, height: y/scale)
+            }).disabled(!car.armed)
+            Text(left ? "↑ 前进   ↓ 后退" : "↔ 转向   ↕ 镜头").font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 
