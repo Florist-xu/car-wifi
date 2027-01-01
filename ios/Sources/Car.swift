@@ -17,6 +17,7 @@ final class Car: ObservableObject {
     @Published var sharing = false
     @Published var token = ""
     @Published var host = ""
+    let infrared = Infrared()
     var direction = 0
     var tilt = 0
     var owner = ""
@@ -43,6 +44,7 @@ final class Car: ObservableObject {
                 self.ready = true
                 self.heardAt = ProcessInfo.processInfo.systemUptime
                 self.status = "已连接"
+                self.infrared.write = { [weak socket] in socket?.send(content: $0, completion: .idempotent) }
                 self.read(socket)
                 let tick = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
                 self.timer = tick
@@ -61,6 +63,7 @@ final class Car: ObservableObject {
         socket.receive(minimumIncompleteLength: 1, maximumLength: 512) { [weak self] data, _, done, error in
             guard let self, self.connection === socket else { return }
             guard !done, error == nil, let data else { self.lost("小车断开控制连接"); return }
+            self.infrared.feed(data)
             self.buffer += data
             while self.buffer.count >= 9 {
                 if self.buffer.starts(with: [1,85,146,7,1]) {
@@ -106,7 +109,7 @@ final class Car: ObservableObject {
     }
 
     func send() {
-        guard ready else { return }
+        guard ready, !infrared.holdsLine else { return }
         if sharing && ProcessInfo.processInfo.systemUptime >= deadline {
             direction = 0
             tilt = 0
@@ -129,6 +132,8 @@ final class Car: ObservableObject {
     func close() {
         timer?.invalidate()
         armed = false
+        infrared.cancel()
+        infrared.write = { _ in }
         light = false
         share(false)
         let old = connection

@@ -22,7 +22,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/rtsp"
           cp Tests/rtsp.swift "$RUNNER_TEMP/rtsp/main.swift"
-          swiftc Sources/Rtsp.swift "$RUNNER_TEMP/rtsp/main.swift" -o "$RUNNER_TEMP/rtsp/probe"
+          swiftc Sources/Rtsp.swift Sources/Infrared.swift "$RUNNER_TEMP/rtsp/main.swift" -o "$RUNNER_TEMP/rtsp/probe"
           python3 Tests/rtsp_server.py > /dev/null 2>&1 &
           trap "kill $!" EXIT
           sleep 2
@@ -96,6 +96,7 @@ jobs:
           done
           cat shots/4.txt
           grep -q "视频 正常" shots/4.txt
+          grep -q "^原生 720P" shots/4.txt
       - if: always()
         run: |
           mkdir -p shots

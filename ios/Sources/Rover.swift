@@ -91,6 +91,9 @@ struct Console: View {
                         if car.ready { car.close() } else { car.connect(ip) }
                         settings = false
                     }
+                    Section("红外遥控（实验）") {
+                        NavigationLink("学习和发射家电遥控码") { InfraredPage(infrared: car.infrared) }.disabled(!car.ready)
+                    }
                     Section("诊断") {
                         LabeledContent("小车原始电量", value: car.rawLevel)
                         LabeledContent("原始数据帧", value: car.rawFrame).monospaced()
@@ -103,7 +106,7 @@ struct Console: View {
                         Text("排查小车异响用：未解锁时发送停止指令的间隔。解锁驾驶后照常发送。").font(.footnote)
                         ForEach(car.drops, id: \.self) { Text($0).font(.footnote) }
                         Button("复制诊断信息") {
-                            UIPasteboard.general.string = "空闲指令 \(car.idlePace)\n电量 \(car.rawLevel)\n数据帧 \(car.rawFrame)\n\(car.drops.joined(separator: "\n"))\n\(feed.report)"
+                            UIPasteboard.general.string = "空闲指令 \(car.idlePace)\n电量 \(car.rawLevel)\n数据帧 \(car.rawFrame)\n\(car.drops.joined(separator: "\n"))\n\(feed.report)\n红外 \(car.infrared.status) \(car.infrared.log)"
                         }
                         Text("小车只上报百分比，不上报电压。与原厂 App 一样，行驶时不更新电量。").font(.footnote)
                     }
@@ -195,5 +198,29 @@ struct Console: View {
             }).disabled(!car.armed)
             Text(left ? "↑ 前进   ↓ 后退" : "↔ 转向   ↕ 镜头").font(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+struct InfraredPage: View {
+    @ObservedObject var infrared: Infrared
+    @State private var name = ""
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("按键名称，例如 电视电源", text: $name)
+                Button("学习") { infrared.learn(name.trimmingCharacters(in: .whitespaces)) }.disabled(name.isEmpty || infrared.busy)
+                if infrared.busy { Button("取消", role: .cancel) { infrared.cancel() } }
+                if !infrared.status.isEmpty { Text(infrared.status) }
+            } footer: { Text("点“学习”后，小车会先回答是否支持红外。") }
+            Section("已学按键，点一下发射") {
+                ForEach(infrared.codes.keys.sorted(), id: \.self) { key in
+                    Button(key) { infrared.send(key) }.disabled(infrared.busy)
+                }.onDelete { rows in
+                    let keys = infrared.codes.keys.sorted()
+                    rows.forEach { infrared.delete(keys[$0]) }
+                }
+            }
+        }.navigationTitle("红外遥控").onDisappear { infrared.cancel() }
     }
 }
