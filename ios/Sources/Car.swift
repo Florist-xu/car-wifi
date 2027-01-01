@@ -5,6 +5,8 @@ final class Car: ObservableObject {
     @Published var status = "未连接"
     @Published var ready = false
     @Published var battery = "—"
+    @Published var rawLevel = "—"
+    @Published var rawFrame = "—"
     @Published var armed = false
     @Published var light = false
     @Published var sharing = false
@@ -20,6 +22,7 @@ final class Car: ObservableObject {
     private var buffer = [UInt8]()
     private var gauge = BatteryGauge()
     private var step = 0
+    private var moving = false
 
     func connect(_ ip: String) {
         close()
@@ -56,8 +59,12 @@ final class Car: ObservableObject {
             while self.buffer.count >= 9 {
                 if self.buffer.starts(with: [1,85,146,7,1]) {
                     let label = self.gauge.sample(Int(self.buffer[5]), Int(self.buffer[6]),
-                                                  at: ProcessInfo.processInfo.systemUptime)
+                                                  moving: self.moving, at: ProcessInfo.processInfo.systemUptime)
                     if label != self.battery { self.battery = label }
+                    let level = "\(self.buffer[5])%"
+                    if level != self.rawLevel { self.rawLevel = level }
+                    let frame = self.buffer.prefix(9).map { String(format: "%02X", $0) }.joined(separator: " ")
+                    if frame != self.rawFrame { self.rawFrame = frame }
                     self.buffer.removeFirst(9)
                 } else { self.buffer.removeFirst() }
             }
@@ -86,6 +93,7 @@ final class Car: ObservableObject {
         let d = active ? direction : 0
         let (l,r) = wheels[(step % 4 == 3 ? turn : straight)[d]]
         step = d == 0 ? 0 : step + 1
+        moving = d != 0
         var bytes: [UInt8] = [1,85,146,9,1,l,active ? UInt8(tilt) : 0,r,0,light ? 1 : 0]
         bytes.append(bytes.dropFirst(3).reduce(0, ^))
         connection?.send(content: Data(bytes), completion: .idempotent)
@@ -106,5 +114,8 @@ final class Car: ObservableObject {
         gauge = BatteryGauge()
         status = "未连接"
         battery = "—"
+        rawLevel = "—"
+        rawFrame = "—"
+        moving = false
     }
 }

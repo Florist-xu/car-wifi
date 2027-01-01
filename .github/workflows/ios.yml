@@ -18,6 +18,15 @@ jobs:
         run: |
           swiftc Sources/BatteryGauge.swift Tests/main.swift -o "$RUNNER_TEMP/gauge"
           "$RUNNER_TEMP/gauge"
+      - name: Test video access check
+        run: |
+          mkdir "$RUNNER_TEMP/rtsp"
+          cp Tests/rtsp.swift "$RUNNER_TEMP/rtsp/main.swift"
+          swiftc Sources/Rtsp.swift "$RUNNER_TEMP/rtsp/main.swift" -o "$RUNNER_TEMP/rtsp/probe"
+          python3 Tests/rtsp_server.py > /dev/null 2>&1 &
+          trap "kill $!" EXIT
+          sleep 2
+          "$RUNNER_TEMP/rtsp/probe"
       - name: Generate workspace
         run: |
           brew install xcodegen

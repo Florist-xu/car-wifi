@@ -1,5 +1,4 @@
 import SwiftUI
-import MobileVLCKit
 
 @main
 struct Rover: App {
@@ -8,10 +7,12 @@ struct Rover: App {
 
 struct Console: View {
     @StateObject private var car = Car()
+    @StateObject private var feed = Feed()
     @AppStorage("ip") var ip = "192.168.100.1"
     @State private var password = ""
     @State private var muted = true
     @State private var settings = false
+    @State private var asking = false
     @GestureState private var throttle = CGSize.zero
     @GestureState private var steering = CGSize.zero
     @Environment(\.scenePhase) var phase
@@ -57,6 +58,14 @@ struct Console: View {
         .background(Color(red: 0.045, green: 0.08, blue: 0.095).ignoresSafeArea())
         .preferredColorScheme(.dark).tint(.mint)
         .onChange(of: car.armed) { if !$0 { car.stop() } }
+        .onChange(of: car.ready) { if $0 { feed.start(car.host, password) } else { feed.stop() } }
+        .onChange(of: muted) { feed.mute($0) }
+        .onChange(of: asking) { if $0 { car.armed = false; car.stop() } }
+        .alert("小车 admin 密码", isPresented: $asking) {
+            SecureField("密码", text: $password)
+            Button("打开视频") { if car.ready { feed.start(car.host, password) } }
+            Button("取消", role: .cancel) {}
+        } message: { Text("小车后台 admin 账号的密码，仅本次运行保留") }
         .onChange(of: throttle) { _ in drive() }
         .onChange(of: steering) { _ in drive() }
         .onChange(of: phase) { if $0 != .active { reset() }; if $0 == .background { car.close() } }
@@ -71,6 +80,15 @@ struct Console: View {
                     Button(car.ready ? "断开连接" : "连接") {
                         if car.ready { car.close() } else { car.connect(ip) }
                         settings = false
+                    }
+                    Section("诊断") {
+                        LabeledContent("小车原始电量", value: car.rawLevel)
+                        LabeledContent("原始数据帧", value: car.rawFrame).monospaced()
+                        LabeledContent("视频", value: !car.ready ? "未连接" : feed.message.isEmpty ? "正常" : feed.message)
+                        Button("复制诊断信息") {
+                            UIPasteboard.general.string = "电量 \(car.rawLevel)\n数据帧 \(car.rawFrame)\n视频 \(feed.message)"
+                        }
+                        Text("小车只上报百分比，不上报电压。行驶时电压会下降，主界面只采用停车 2 秒后的读数。").font(.footnote)
                     }
                     Section("仅限可信 Wi-Fi") {
                         Toggle("网页遥控 · 8090", isOn: Binding(get: { car.sharing }, set: car.share)).disabled(!car.ready)
@@ -89,7 +107,17 @@ struct Console: View {
         ZStack {
             Color.black
             if car.ready {
-                Camera(host: car.host, password: password, muted: muted)
+                Camera(feed: feed)
+                if !feed.message.isEmpty {
+                    VStack(spacing: 12) {
+                        Text(feed.message).font(.callout)
+                        if feed.needsPassword {
+                            Button("输入密码") { asking = true }.buttonStyle(.borderedProminent)
+                        } else {
+                            Button("重试") { feed.start(car.host, password) }.buttonStyle(.bordered)
+                        }
+                    }
+                }
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "viewfinder").font(.title)
@@ -150,33 +178,5 @@ struct Console: View {
             }).disabled(!car.armed)
             Text(left ? "↑ 前进   ↓ 后退" : "↔ 转向   ↕ 镜头").font(.caption).foregroundStyle(.secondary)
         }
-    }
-}
-
-struct Camera: UIViewRepresentable {
-    let host: String
-    let password: String
-    let muted: Bool
-    func makeCoordinator() -> VLCMediaPlayer { VLCMediaPlayer() }
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.clipsToBounds = true
-        let player = context.coordinator
-        player.drawable = view
-        var url = URLComponents(string: "rtsp://\(host):554/cam1/h264")!
-        if !password.isEmpty { url.user = "admin"; url.password = password }
-        let media: VLCMedia = VLCMedia(url: url.url!)
-        media.addOption(":rtsp-tcp")
-        media.addOption(":network-caching=250")
-        player.media = media
-        player.play()
-        return view
-    }
-    func updateUIView(_ view: UIView, context: Context) {
-        context.coordinator.audio?.volume = muted ? 0 : 100
-    }
-    static func dismantleUIView(_ view: UIView, coordinator: VLCMediaPlayer) {
-        coordinator.stop()
-        coordinator.drawable = nil
     }
 }
