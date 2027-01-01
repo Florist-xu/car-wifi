@@ -28,6 +28,10 @@ class H(socketserver.BaseRequestHandler):
 socketserver.ThreadingTCPServer.allow_reuse_address = True
 socketserver.ThreadingTCPServer(("0.0.0.0", 80), H).serve_forever()
 END
-sleep 3
-ffmpeg -loglevel warning -re -f lavfi -i testsrc=size=1280x720:rate=15 -f lavfi -i sine=frequency=400:sample_rate=8000 \
-  -c:v libx264 -profile:v baseline -preset ultrafast -pix_fmt yuv420p -g 30 -c:a pcm_mulaw -f rtsp rtsp://127.0.0.1:554/cam1/h264
+# Encode once and loop the file, so a busy machine cannot stall the stream.
+ffmpeg -loglevel error -y -f lavfi -i testsrc=size=1280x720:rate=15 -f lavfi -i sine=frequency=400:sample_rate=8000 -t 20 \
+  -c:v libx264 -profile:v baseline -preset ultrafast -pix_fmt yuv420p -g 30 -c:a pcm_mulaw -ac 1 /tmp/car.mkv
+while true; do
+  ffmpeg -loglevel warning -re -stream_loop -1 -i /tmp/car.mkv -c copy -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:554/cam1/h264
+  sleep 1
+done

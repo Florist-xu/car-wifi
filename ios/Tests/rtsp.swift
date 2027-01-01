@@ -33,14 +33,16 @@ precondition(h264.add(rtp(2, false, [0x7C, 0x05, 2])).isEmpty)
 precondition(h264.add(rtp(2, true, [0x7C, 0x45, 3])) == [[Data([0x67, 1]), Data([0x68, 2]), Data([0x65, 1, 2, 3])]])
 
 // Infrared: frames match the original app, and a learned code survives the trip.
-precondition(InfraredCode.learn == Data([1, 0x55, 0x92, 9, 4, 3, 1, 0, 0, 0, 9 ^ 4 ^ 3 ^ 1]))
+precondition(InfraredCode.learn == Data([1, 0x55, 0x92, 9, 4, 3, 1, 0, 0, 0, 15]))
 precondition(InfraredCode.reply(3, 1, 0) == Data([0x92, 7, 4, 3, 1, 0, 1]))
 precondition(InfraredCode.reply(1, 1, 0) == Data([0x92, 7, 4, 1, 1, 0, 3]))
 let times = (0..<200).map { 560 + $0 % 3 * 560 }
 let (_, parts, count) = InfraredCode.packets(times)
 precondition(count == 400 && parts.map(\.count) == [257, 153] && parts.allSatisfy { $0.dropFirst(3).reduce(0, ^) == 0 })
 let telemetry: [UInt8] = [1, 0x55, 0x92, 7, 1, 60, 0, 0, 58]
-let learned = telemetry + [1, 0x55] + times.flatMap { [UInt8($0 / 16 >> 8), UInt8($0 / 16 & 255)] } + [0, 0, 0, 0]
-precondition(InfraredCode.decode(Data(learned)) == times)
+var learned: [UInt8] = telemetry + [1, 0x55]
+for time in times { learned.append(UInt8(time / 16 >> 8)); learned.append(UInt8(time / 16 & 255)) }
+learned += [0, 0, 0, 0]
+precondition(InfraredCode.decode(Data(learned)) == times.map { $0 / 16 * 16 })
 precondition(InfraredCode.decode(Data(telemetry)) == nil)
 print("rtsp ok")
