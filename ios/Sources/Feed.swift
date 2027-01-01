@@ -9,7 +9,7 @@ final class PlayerLog: NSObject, VLCLogging {
 
     func handleMessage(_ message: String, logLevel: VLCLogLevel, context: VLCLogContext?) {
         guard logLevel.rawValue <= 1 || message.contains("live555") || message.contains("RTP subsession") else { return }
-        guard !["uthorization", "does not exist", "too late", "too early", "DEPRECATED"].contains(where: message.contains) else { return }
+        guard !["uthorization", "does not exist", "too late", "too early", "DEPRECATED", "configured with"].contains(where: message.contains) else { return }
         let safe = message.replacingOccurrences(of: "//[^@/ ]*@", with: "//", options: .regularExpression)
         add("vlc: \(safe)")
     }

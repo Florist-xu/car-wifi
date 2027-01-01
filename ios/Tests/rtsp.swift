@@ -41,7 +41,7 @@ let (_, parts, count) = InfraredCode.packets(times)
 precondition(count == 400 && parts.map(\.count) == [257, 153] && parts.allSatisfy { $0.dropFirst(3).reduce(0, ^) == 0 })
 let telemetry: [UInt8] = [1, 0x55, 0x92, 7, 1, 60, 0, 0, 58]
 var learned: [UInt8] = telemetry + [1, 0x55]
-for time in times { learned.append(UInt8(time / 16 >> 8)); learned.append(UInt8(time / 16 & 255)) }
+for time in times { learned.append(UInt8((time / 16) >> 8)); learned.append(UInt8((time / 16) & 255)) }
 learned += [0, 0, 0, 0]
 precondition(InfraredCode.decode(Data(learned)) == times.map { $0 / 16 * 16 })
 precondition(InfraredCode.decode(Data(telemetry)) == nil)

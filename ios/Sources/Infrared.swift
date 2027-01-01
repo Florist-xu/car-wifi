@@ -16,7 +16,7 @@ enum InfraredCode {
 
     /// 38 kHz half periods (13 us), big endian, in packets of up to 252 bytes.
     static func packets(_ times: [Int]) -> (header: Data, packets: [Data], count: Int) {
-        let bytes = times.flatMap { [UInt8($0 / 13 >> 8 & 255), UInt8($0 / 13 & 255)] }
+        let bytes = times.flatMap { [UInt8(($0 / 13) >> 8 & 255), UInt8(($0 / 13) & 255)] }
         let header = command([4, 1, 38, UInt8(bytes.count >> 8), UInt8(bytes.count & 255)])
         let parts = stride(from: 0, to: bytes.count, by: 252).map { start -> Data in
             let part = bytes[start..<min(start + 252, bytes.count)]
