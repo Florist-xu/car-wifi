@@ -7,6 +7,8 @@ final class Car: ObservableObject {
     @Published var battery = "—"
     @Published var rawLevel = "—"
     @Published var rawFrame = "—"
+    @Published var drops = [String]()
+    private var heardAt = 0.0
     @Published var armed = false
     @Published var light = false
     @Published var sharing = false
@@ -36,25 +38,26 @@ final class Car: ObservableObject {
             switch state {
             case .ready:
                 self.ready = true
+                self.heardAt = ProcessInfo.processInfo.systemUptime
                 self.status = "已连接"
                 self.read(socket)
-                let tick = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.send() }
+                let tick = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
                 self.timer = tick
                 RunLoop.main.add(tick, forMode: .common)
-            case .waiting(_), .failed(_): self.close()
+            case .waiting(_), .failed(_): self.lost("控制连接失败")
             default: break
             }
         }
         socket.start(queue: .main)
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-            if self.connection === socket && !self.ready { self.close() }
+            if self.connection === socket && !self.ready { self.lost("控制端口 80 超时") }
         }
     }
 
     private func read(_ socket: NWConnection) {
         socket.receive(minimumIncompleteLength: 1, maximumLength: 512) { [weak self] data, _, done, error in
             guard let self, self.connection === socket else { return }
-            guard !done, error == nil, let data else { self.close(); return }
+            guard !done, error == nil, let data else { self.lost("小车断开控制连接"); return }
             self.buffer += data
             while self.buffer.count >= 9 {
                 if self.buffer.starts(with: [1,85,146,7,1]) {
@@ -65,11 +68,28 @@ final class Car: ObservableObject {
                     if level != self.rawLevel { self.rawLevel = level }
                     let frame = self.buffer.prefix(9).map { String(format: "%02X", $0) }.joined(separator: " ")
                     if frame != self.rawFrame { self.rawFrame = frame }
+                    self.heardAt = ProcessInfo.processInfo.systemUptime
                     self.buffer.removeFirst(9)
                 } else { self.buffer.removeFirst() }
             }
             self.read(socket)
         }
+    }
+
+    private func tick() {
+        // A car that reboots may never close the socket; five silent seconds count as lost.
+        if rawFrame != "—" && ProcessInfo.processInfo.systemUptime - heardAt > 5 {
+            lost("小车 5 秒没有回传")
+            return
+        }
+        send()
+    }
+
+    /// Keeps the reason and time, so repeated restarts of the car can be seen.
+    private func lost(_ reason: String) {
+        close()
+        status = reason
+        drops = Array((drops + [Date().formatted(date: .omitted, time: .standard) + " " + reason]).suffix(5))
     }
 
     func stop() {

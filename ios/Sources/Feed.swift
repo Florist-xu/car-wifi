@@ -46,8 +46,8 @@ final class Feed: ObservableObject {
         player?.audio?.volume = value ? 0 : 100
     }
 
-    private func check() {
-        message = "正在检查视频…"
+    private func check(_ last: String? = nil) {
+        message = last.map { $0 + "，正在重试…" } ?? "正在检查视频…"
         let next = RtspProbe(host: host, password: password) { [weak self] result in
             guard let self else { return }
             switch result {
@@ -56,11 +56,21 @@ final class Feed: ObservableObject {
             case .wrongPassword: self.message = "视频密码不正确"; self.needsPassword = true
             case .noVideo: self.message = "小车没有提供视频轨道"
             case .refused(let code): self.message = "小车拒绝视频请求（\(code)）"
-            case .unreachable: self.message = "视频端口 554 没有响应"
+            case .closed: self.retry("小车的视频服务没有启动（554 拒绝连接）")
+            case .timeout: self.retry("视频端口 554 超时")
+            case .dropped: self.retry("小车中断了视频连接")
+            case .garbled: self.play()     // let the player try an unusual reply
             }
         }
         probe = next
         next.start()
+    }
+
+    /// The camera may still be starting, so keep asking without hammering it.
+    private func retry(_ reason: String) {
+        message = reason + "，5 秒后重试"
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in self?.check(reason) }
     }
 
     private func play() {

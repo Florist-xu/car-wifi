@@ -85,8 +85,9 @@ struct Console: View {
                         LabeledContent("小车原始电量", value: car.rawLevel)
                         LabeledContent("原始数据帧", value: car.rawFrame).monospaced()
                         LabeledContent("视频", value: !car.ready ? "未连接" : feed.message.isEmpty ? "正常" : feed.message)
+                        ForEach(car.drops, id: \.self) { Text($0).font(.footnote) }
                         Button("复制诊断信息") {
-                            UIPasteboard.general.string = "电量 \(car.rawLevel)\n数据帧 \(car.rawFrame)\n视频 \(feed.message)"
+                            UIPasteboard.general.string = "电量 \(car.rawLevel)\n数据帧 \(car.rawFrame)\n视频 \(feed.message.isEmpty ? "正常" : feed.message)\n\(car.drops.joined(separator: "\n"))"
                         }
                         Text("小车只上报百分比，不上报电压。与原厂 App 一样，行驶时不更新电量。").font(.footnote)
                     }

@@ -1,4 +1,5 @@
-"""Fake car video service. 8551 digest, 8552 basic, 8553 open, 8554 404, 8555 audio only."""
+"""Fake car video service. 8551 digest, 8552 basic, 8553 open, 8554 404, 8555 audio only,
+8556 hangs up, 8557 talks nonsense."""
 import base64, hashlib, re, socketserver, threading, time
 
 def md5(s):
@@ -7,6 +8,11 @@ def md5(s):
 class H(socketserver.StreamRequestHandler):
     def handle(self):
         port = self.server.server_address[1]
+        if port == 8556:
+            return
+        if port == 8557:
+            self.wfile.write(b"hello")
+            return
         while line := self.rfile.readline().decode():
             uri, head = line.split()[1], ""
             while (h := self.rfile.readline().decode()).strip():
@@ -29,5 +35,5 @@ class H(socketserver.StreamRequestHandler):
             self.wfile.write(body.encode())
 
 socketserver.ThreadingTCPServer.allow_reuse_address = True
-for p in range(8551, 8556):
+for p in range(8551, 8558):
     threading.Thread(target=socketserver.ThreadingTCPServer(("127.0.0.1", p), H).serve_forever).start()

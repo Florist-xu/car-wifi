@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import Network
 
-enum RtspResult: Equatable { case ok, needsPassword, wrongPassword, noVideo, refused(Int), unreachable }
+enum RtspResult: Equatable { case ok, needsPassword, wrongPassword, noVideo, refused(Int), closed, timeout, dropped, garbled }
 
 /// Asks the car to describe its stream, so a black screen has a stated reason.
 final class RtspProbe {
@@ -24,12 +24,14 @@ final class RtspProbe {
         socket.stateUpdateHandler = { [weak self] state in
             switch state {
             case .ready: self?.describe(nil)
-            case .waiting, .failed: self?.finish(.unreachable)
+            case .waiting(let error), .failed(let error):
+                if case .posix(.ECONNREFUSED) = error { self?.finish(.closed) }
+                else if case .failed = state { self?.finish(.dropped) }
             default: break
             }
         }
         socket.start(queue: .main)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.finish(.unreachable) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.finish(.timeout) }
     }
 
     func cancel() { done = nil; socket.cancel() }
@@ -53,7 +55,8 @@ final class RtspProbe {
             guard let self, self.done != nil else { return }
             self.buffer += data ?? Data()
             if let (code, headers, body) = Self.parse(self.buffer) { self.handle(code, headers, body) }
-            else if end || error != nil || self.buffer.count > 65536 { self.finish(.unreachable) }
+            else if end || error != nil { self.finish(self.buffer.isEmpty ? .dropped : .garbled) }
+            else if self.buffer.count > 65536 { self.finish(.garbled) }
             else { self.receive() }
         }
     }
