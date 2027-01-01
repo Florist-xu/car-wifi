@@ -245,7 +245,7 @@ $("vol").oninput=()=>{if(ear)ear.g.gain.value=+$("vol").value};
 const WK=URL.createObjectURL(new Blob(['registerProcessor("rec",class extends AudioWorkletProcessor{process(i){if(i[0][0])this.port.postMessage(i[0][0].slice());return true}})'],{type:"text/javascript"}));
 async function talkOn(){if(mic||want||talking)return;if(!navigator.mediaDevices||!isSecureContext)return say("对讲要用 https 开头的地址打开，地址在服务器窗口里",5000);
  want=true;say("正在打开麦克风");let st;
- try{st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ try{st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
  catch(e){want=false;return say(e.name=="NotFoundError"?"没有找到麦克风":"麦克风被拒绝，请在浏览器的网站设置里允许",5000)}
  const end=()=>st.getTracks().forEach(t=>t.stop());if(!want){end();return say("麦克风已就绪，请再按住说话",3000)}
  const cx=new AudioContext();await cx.audioWorklet.addModule(WK);if(!want){end();cx.close();return say("按住时间太短",2500)}
@@ -255,9 +255,14 @@ async function talkOff(ok){want=false;if(!mic)return;const m=mic;mic=null;clearT
  const n=m.buf.reduce((a,b)=>a+b.length,0);if(!ok||n<sr*.3){talking=false;return say(ok?"按住时间太短":"已取消录音",2500)}
  const b=new AudioBuffer({length:n,numberOfChannels:1,sampleRate:sr}),c=b.getChannelData(0);let p=0;for(const x of m.buf){c.set(x,p);p+=x.length}
  last=b;$("back").disabled=false;await toCar(b,30)}
+// 降到 8000Hz 前先滤掉 3400Hz 以上的声音, 否则齿音会折叠成刺耳的怪声 (浏览器变速时不做这一步)
+async function to8k(b,max){const sec=Math.min(b.duration,max),a=new OfflineAudioContext(1,Math.ceil(sec*b.sampleRate),b.sampleRate),s=a.createBufferSource();s.buffer=b;
+ const hp=a.createBiquadFilter();hp.type="highpass";hp.frequency.value=200;s.connect(hp);let n=hp;
+ for(const q of [.5098,.6013,.9,2.5629]){const f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=3400;f.Q.value=20*Math.log10(q);n.connect(f);n=f}
+ n.connect(a.destination);s.start();const c=new OfflineAudioContext(1,Math.ceil(sec*8000),8000),t=c.createBufferSource();t.buffer=await a.startRendering();t.connect(c.destination);t.start();
+ return(await c.startRendering()).getChannelData(0)}
 async function toCar(b,max){talking=true;const hear=!!ear;if(hear)stopEar();
- try{const len=Math.ceil(Math.min(b.duration,max)*8000),oc=new OfflineAudioContext(1,len,8000),hp=oc.createBiquadFilter();hp.type="highpass";hp.frequency.value=200;
-  const s=oc.createBufferSource();s.buffer=b;s.connect(hp);hp.connect(oc.destination);s.start();const o=(await oc.startRendering()).getChannelData(0);
+ try{const o=await to8k(b,max),len=o.length;
   let pk=0;for(const v of o)pk=Math.max(pk,Math.abs(v));if(pk<.003)return say("没有录到声音，请检查麦克风",4000);
   const t=+$("sv").value,g=Math.min(t/.9*8,t/pk),dv=new DataView(new ArrayBuffer(o.length*2));o.forEach((v,i)=>dv.setInt16(i*2,Math.max(-1,Math.min(1,v*g))*32767,true));
   const f=$("fmt").value;say("正在发送到小车");const t0=Date.now(),r=await fetch("/api/talk",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Token":T,"X-Format":f.replace("1",""),"X-Pace":f.endsWith("1")?"1":"0"},body:dv.buffer});

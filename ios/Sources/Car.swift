@@ -8,7 +8,10 @@ final class Car: ObservableObject {
     @Published var rawLevel = "—"
     @Published var rawFrame = "—"
     @Published var drops = [String]()
+    /// Seconds between idle frames. Cloud Companion uses 0.2, Cloud Rover IV 0.3; 0 sends none.
+    @Published var idlePace = 0.3
     private var heardAt = 0.0
+    private var sentAt = 0.0
     @Published var armed = false
     @Published var light = false
     @Published var sharing = false
@@ -41,7 +44,7 @@ final class Car: ObservableObject {
                 self.heardAt = ProcessInfo.processInfo.systemUptime
                 self.status = "已连接"
                 self.read(socket)
-                let tick = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
+                let tick = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
                 self.timer = tick
                 RunLoop.main.add(tick, forMode: .common)
             case .waiting(_), .failed(_): self.lost("控制连接失败")
@@ -78,11 +81,14 @@ final class Car: ObservableObject {
 
     private func tick() {
         // A car that reboots may never close the socket; five silent seconds count as lost.
-        if rawFrame != "—" && ProcessInfo.processInfo.systemUptime - heardAt > 5 {
+        let now = ProcessInfo.processInfo.systemUptime
+        if idlePace == 0 && !armed && !sharing { heardAt = now; return }
+        if rawFrame != "—" && now - heardAt > 5 {
             lost("小车 5 秒没有回传")
             return
         }
-        send()
+        let idle = direction == 0 && tilt == 0 && !sharing
+        if now - sentAt >= (idle ? max(idlePace, 0.2) : 0.2) - 0.02 { send() }
     }
 
     /// Keeps the reason and time, so repeated restarts of the car can be seen.
@@ -106,6 +112,7 @@ final class Car: ObservableObject {
             tilt = 0
             owner = ""
         }
+        sentAt = ProcessInfo.processInfo.systemUptime
         let wheels: [(UInt8,UInt8)] = [(0,0),(1,2),(0,0),(1,1),(0,0),(2,1),(0,0),(2,2),(0,0)]
         let straight = [0,1,3,3,3,5,7,7,7]
         let turn = [0,1,1,3,5,5,5,7,1]
