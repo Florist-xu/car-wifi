@@ -59,6 +59,16 @@ struct Console: View {
         .preferredColorScheme(.dark).tint(.mint)
         .onChange(of: car.armed) { if !$0 { car.stop() } }
         .onChange(of: car.ready) { if $0 { feed.start(car.host, password) } else { feed.stop() } }
+        #if DEBUG
+        .onAppear {     // used by the simulator check in the workflow
+            guard UserDefaults.standard.bool(forKey: "autoconnect") else { return }
+            car.connect(ip)
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                try? feed.report.write(to: file.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+            }
+        }
+        #endif
         .onChange(of: muted) { feed.mute($0) }
         .onChange(of: asking) { if $0 { car.armed = false; car.stop() } }
         .alert("小车 admin 密码", isPresented: $asking) {
@@ -93,7 +103,7 @@ struct Console: View {
                         Text("排查小车异响用：未解锁时发送停止指令的间隔。解锁驾驶后照常发送。").font(.footnote)
                         ForEach(car.drops, id: \.self) { Text($0).font(.footnote) }
                         Button("复制诊断信息") {
-                            UIPasteboard.general.string = "空闲指令 \(car.idlePace)\n电量 \(car.rawLevel)\n数据帧 \(car.rawFrame)\n视频 \(feed.message.isEmpty ? "正常" : feed.message)\n\(car.drops.joined(separator: "\n"))"
+                            UIPasteboard.general.string = "空闲指令 \(car.idlePace)\n电量 \(car.rawLevel)\n数据帧 \(car.rawFrame)\n\(car.drops.joined(separator: "\n"))\n\(feed.report)"
                         }
                         Text("小车只上报百分比，不上报电压。与原厂 App 一样，行驶时不更新电量。").font(.footnote)
                     }
@@ -117,7 +127,7 @@ struct Console: View {
                 Camera(feed: feed)
                 if !feed.message.isEmpty {
                     VStack(spacing: 12) {
-                        Text(feed.message).font(.callout)
+                        Text(feed.message).font(.callout).multilineTextAlignment(.center)
                         if feed.needsPassword {
                             Button("输入密码") { asking = true }.buttonStyle(.borderedProminent)
                         } else {

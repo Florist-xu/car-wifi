@@ -12,6 +12,7 @@ final class RtspProbe {
     private var done: ((RtspResult) -> Void)?
     private var buffer = Data()
     private var tried = false
+    private(set) var description = ""
 
     init(host: String, port: UInt16 = 554, password: String, done: @escaping (RtspResult) -> Void) {
         socket = NWConnection(host: .init(host), port: .init(rawValue: port)!, using: .tcp)
@@ -62,6 +63,7 @@ final class RtspProbe {
     }
 
     private func handle(_ code: Int, _ headers: [String], _ body: String) {
+        if code == 200 { description = body }
         if code == 200 { return finish(body.contains("m=video") ? .ok : .noVideo) }
         guard code == 401 else { return finish(.refused(code)) }
         if password.isEmpty { return finish(.needsPassword) }

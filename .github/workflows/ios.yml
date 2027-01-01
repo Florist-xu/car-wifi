@@ -56,3 +56,53 @@ jobs:
           name: Rover-unsigned
           path: ios/Rover-unsigned.ipa
           if-no-files-found: error
+  # Runs the real app in a simulator against a password-protected stream.
+  video:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start fake car
+        run: |
+          brew install mediamtx ffmpeg
+          sudo -b sh Tests/fake_car.sh > "$RUNNER_TEMP/car.log" 2>&1
+      - name: Generate workspace
+        run: |
+          brew install xcodegen
+          mkdir -p Sources/Media.xcassets/AppIcon.appiconset
+          cd Sources/Media.xcassets/AppIcon.appiconset
+          sips -z 1024 1024 ../../../../icon.png --out icon.png
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Contents.json
+          cd ../../..
+          xcodegen generate
+          pod install
+      - name: Play video in simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']))")
+          xcrun simctl boot "$id"
+          xcodebuild -quiet -workspace Rover.xcworkspace -scheme Rover -configuration Debug -destination "id=$id" -derivedDataPath sim build
+          xcrun simctl bootstatus "$id"
+          xcrun simctl install "$id" sim/Build/Products/Debug-iphonesimulator/Rover.app
+          xcrun simctl launch "$id" com.floristxu.carwifi -ip 127.0.0.1 -autoconnect YES
+          mkdir shots
+          data=$(xcrun simctl get_app_container "$id" com.floristxu.carwifi data)
+          for i in 1 2 3 4; do
+            sleep 12
+            xcrun simctl io "$id" screenshot "shots/$i.png"
+            cp "$data/Documents/report.txt" "shots/$i.txt" || true
+          done
+          cat shots/4.txt
+          grep -q "视频 正常" shots/4.txt
+      - if: always()
+        run: |
+          mkdir -p shots
+          cp "$RUNNER_TEMP/car.log" shots/
+          tail -40 shots/car.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator
+          path: ios/shots
