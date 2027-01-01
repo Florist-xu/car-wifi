@@ -1,5 +1,5 @@
 /// The car reports a coarse percentage, not a voltage, and it sags while the
-/// motors run. Only readings taken at rest are used for the displayed level.
+/// motors run. Like the original app, only readings taken at rest are used.
 struct BatteryGauge {
     private var history: [(time: Double, level: Int)] = []
     private var level: Int?

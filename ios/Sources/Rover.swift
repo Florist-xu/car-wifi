@@ -9,7 +9,7 @@ struct Console: View {
     @StateObject private var car = Car()
     @StateObject private var feed = Feed()
     @AppStorage("ip") var ip = "192.168.100.1"
-    @State private var password = ""
+    @State private var password = "admin"  // factory default
     @State private var muted = true
     @State private var settings = false
     @State private var asking = false
@@ -65,7 +65,7 @@ struct Console: View {
             SecureField("密码", text: $password)
             Button("打开视频") { if car.ready { feed.start(car.host, password) } }
             Button("取消", role: .cancel) {}
-        } message: { Text("小车后台 admin 账号的密码，仅本次运行保留") }
+        } message: { Text("出厂默认是 admin。改过请填新密码，仅本次运行保留") }
         .onChange(of: throttle) { _ in drive() }
         .onChange(of: steering) { _ in drive() }
         .onChange(of: phase) { if $0 != .active { reset() }; if $0 == .background { car.close() } }
@@ -88,7 +88,7 @@ struct Console: View {
                         Button("复制诊断信息") {
                             UIPasteboard.general.string = "电量 \(car.rawLevel)\n数据帧 \(car.rawFrame)\n视频 \(feed.message)"
                         }
-                        Text("小车只上报百分比，不上报电压。行驶时电压会下降，主界面只采用停车 2 秒后的读数。").font(.footnote)
+                        Text("小车只上报百分比，不上报电压。与原厂 App 一样，行驶时不更新电量。").font(.footnote)
                     }
                     Section("仅限可信 Wi-Fi") {
                         Toggle("网页遥控 · 8090", isOn: Binding(get: { car.sharing }, set: car.share)).disabled(!car.ready)

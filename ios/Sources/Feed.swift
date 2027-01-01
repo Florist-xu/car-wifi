@@ -1,7 +1,8 @@
 import MobileVLCKit
 import SwiftUI
 
-/// Owns the video player: checks access first, then plays over TCP and falls back to UDP.
+/// Owns the video player: checks access first, then plays over UDP
+/// (what the original app uses on a local network) and falls back to TCP.
 final class Feed: ObservableObject {
     @Published var message = ""
     @Published var needsPassword = false
@@ -12,7 +13,7 @@ final class Feed: ObservableObject {
     private var host = ""
     private var password = ""
     private var muted = true
-    private var udp = false
+    private var udp = true
     private var waited = 0
 
     init() {
@@ -24,7 +25,7 @@ final class Feed: ObservableObject {
         stop()
         self.host = host
         self.password = password
-        udp = false
+        udp = true
         check()
     }
 
