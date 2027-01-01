@@ -8,10 +8,11 @@ def md5(s):
 class H(socketserver.StreamRequestHandler):
     def handle(self):
         port = self.server.server_address[1]
-        if port == 8556:
-            return
-        if port == 8557:
-            self.wfile.write(b"hello")
+        if port >= 8556:
+            while self.rfile.readline().strip():     # unread input would reset the connection
+                pass
+            if port == 8557:
+                self.wfile.write(b"hello")
             return
         while line := self.rfile.readline().decode():
             uri, head = line.split()[1], ""
